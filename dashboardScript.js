@@ -7754,14 +7754,15 @@ color:var(--text);
 
 .report{
 
-width:190mm;
+width:200mm;
+max-width:100%;
 min-height:277mm;
 
-margin:auto;
+margin:0 auto;
 
 background:var(--paper);
 
-padding:10mm;
+padding:5mm;
 
 border:1px solid var(--border);
 
@@ -8229,39 +8230,33 @@ background:#000;
 
 @media print{
 
-body{
-
-background:#fff;
-
-padding:0;
-
+html, body {
+  width: 100% !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: #fff !important;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
 }
 
 .no-print{
-
-display:none;
-
+  display:none !important;
 }
 
 .report{
-
-width:100%;
-
-background:var(--paper);
-
-border:none;
-
-box-shadow:none;
-
-padding:0;
-
+  width:100% !important;
+  max-width:100% !important;
+  margin:0 !important;
+  padding:3mm !important;
+  background:var(--paper);
+  border:none;
+  box-shadow:none;
 }
 
 @page{
-
-size:A4;
-margin:10mm;
-
+  size: A4 portrait;
+  margin: 0;
 }
 
 }
@@ -10875,11 +10870,13 @@ body {
       transparent 3px
     );
 
-  width: 190mm;  
-  height: 277mm;
+  width: 200mm;
+  max-width: 100%;
+  min-height: 277mm;
+  height: auto;
   overflow: visible;
-  margin: auto;
-  padding: 6mm;
+  margin: 0 auto;
+  padding: 5mm;
   box-sizing: border-box;
   page-break-inside: avoid;
   break-inside: avoid;
@@ -11172,22 +11169,30 @@ hr {
 
 /* PRINT */
 @media print {
-  body {
+  html, body {
+    width: 100% !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
     background: white !important;
-    padding: 0;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   .report-card {
-    border:2px solid var(--primary-color);
-    outline:4px double var(--primary-color);
-    box-shadow: none;
-    width: 100%;
+    border: 2px solid var(--primary-color) !important;
+    outline: 4px double var(--primary-color) !important;
+    box-shadow: none !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-height: auto !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 3mm !important;
     background: #fdfdfd !important;
     filter: contrast(0.98) brightness(0.98);
     page-break-after: avoid;
-  break-after: avoid;
+    break-after: avoid;
   }
 
   .no-print {
@@ -11195,10 +11200,9 @@ hr {
   }
 
   @page {
-    size: A4;
-    margin: 10mm;
+    size: A4 portrait;
+    margin: 0;
   }
-  
 }
 
 /* BUTTON */
@@ -12570,11 +12574,13 @@ body {
       transparent 3px
     );
 
-  width: 190mm;  
-  height: 277mm;
+  width: 200mm;
+  max-width: 100%;
+  min-height: 277mm;
+  height: auto;
   overflow: visible;
-  margin: auto;
-  padding: 6mm;
+  margin: 0 auto;
+  padding: 5mm;
   box-sizing: border-box;
   page-break-inside: avoid;
   break-inside: avoid;
@@ -12867,22 +12873,30 @@ hr {
 
 /* PRINT */
 @media print {
-  body {
+  html, body {
+    width: 100% !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
     background: white !important;
-    padding: 0;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   .report-card {
-    border:2px solid var(--primary-color);
-    outline:4px double var(--primary-color);
-    box-shadow: none;
-    width: 100%;
+    border: 2px solid var(--primary-color) !important;
+    outline: 4px double var(--primary-color) !important;
+    box-shadow: none !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-height: auto !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 3mm !important;
     background: #fdfdfd !important;
     filter: contrast(0.98) brightness(0.98);
     page-break-after: avoid;
-  break-after: avoid;
+    break-after: avoid;
   }
 
   .no-print {
@@ -12890,10 +12904,9 @@ hr {
   }
 
   @page {
-    size: A4;
-    margin: 10mm;
+    size: A4 portrait;
+    margin: 0;
   }
-  
 }
 
 /* BUTTON */
