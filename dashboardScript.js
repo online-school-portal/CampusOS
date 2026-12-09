@@ -10875,7 +10875,7 @@ body {
   min-height: 277mm;
   height: auto;
   overflow: visible;
-  margin: 0 auto;
+  margin: 8px auto;
   padding: 5mm;
   box-sizing: border-box;
   page-break-inside: avoid;
@@ -11185,14 +11185,32 @@ hr {
     box-shadow: none !important;
     width: 100% !important;
     max-width: 100% !important;
-    min-height: auto !important;
+    /* Fill page height with only the small @page margin outside */
+    min-height: 289mm !important;
     height: auto !important;
     margin: 0 !important;
-    padding: 3mm !important;
+    padding: 4mm !important;
     background: #fdfdfd !important;
     filter: contrast(0.98) brightness(0.98);
-    page-break-after: avoid;
-    break-after: avoid;
+    box-sizing: border-box !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  /* Bulk: one card per page */
+  .report-card.page-break {
+    page-break-after: always !important;
+    break-after: page !important;
+  }
+
+  .report-card.page-break:last-child {
+    page-break-after: auto !important;
+    break-after: auto !important;
+  }
+
+  /* Compact mode stays single page — do not force huge internal gaps */
+  .report-card.compact {
+    min-height: 289mm !important;
   }
 
   .no-print {
@@ -11201,7 +11219,8 @@ hr {
 
   @page {
     size: A4 portrait;
-    margin: 0;
+    /* Small even margin on all sides (like the tight width) */
+    margin: 4mm;
   }
 }
 
@@ -12579,7 +12598,7 @@ body {
   min-height: 277mm;
   height: auto;
   overflow: visible;
-  margin: 0 auto;
+  margin: 8px auto;
   padding: 5mm;
   box-sizing: border-box;
   page-break-inside: avoid;
@@ -12889,14 +12908,32 @@ hr {
     box-shadow: none !important;
     width: 100% !important;
     max-width: 100% !important;
-    min-height: auto !important;
+    /* Fill page height with only the small @page margin outside */
+    min-height: 289mm !important;
     height: auto !important;
     margin: 0 !important;
-    padding: 3mm !important;
+    padding: 4mm !important;
     background: #fdfdfd !important;
     filter: contrast(0.98) brightness(0.98);
-    page-break-after: avoid;
-    break-after: avoid;
+    box-sizing: border-box !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  /* Bulk: one card per page */
+  .report-card.page-break {
+    page-break-after: always !important;
+    break-after: page !important;
+  }
+
+  .report-card.page-break:last-child {
+    page-break-after: auto !important;
+    break-after: auto !important;
+  }
+
+  /* Compact mode stays single page — do not force huge internal gaps */
+  .report-card.compact {
+    min-height: 289mm !important;
   }
 
   .no-print {
@@ -12905,7 +12942,8 @@ hr {
 
   @page {
     size: A4 portrait;
-    margin: 0;
+    /* Small even margin on all sides (like the tight width) */
+    margin: 4mm;
   }
 }
 
