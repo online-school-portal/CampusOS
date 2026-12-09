@@ -10872,7 +10872,7 @@ body {
 
   width: 200mm;
   max-width: 100%;
-  min-height: 277mm;
+  min-height: 297mm;
   height: auto;
   overflow: visible;
   margin: 0 auto;
@@ -10885,6 +10885,8 @@ body {
   outline-offset: -8px;
   position: relative;
   box-shadow: 0 0 10px rgba(0,0,0,0.15);
+  display: flex;
+  flex-direction: column;
 }
 
 /* Watermark seal circle */
@@ -11171,7 +11173,7 @@ hr {
 @media print {
   html, body {
     width: 100% !important;
-    height: auto !important;
+    height: 100% !important;
     margin: 0 !important;
     padding: 0 !important;
     background: white !important;
@@ -11185,14 +11187,45 @@ hr {
     box-shadow: none !important;
     width: 100% !important;
     max-width: 100% !important;
-    min-height: auto !important;
-    height: auto !important;
+    min-height: 297mm !important;
+    height: 297mm !important;
     margin: 0 !important;
-    padding: 3mm !important;
+    padding: 4mm !important;
     background: #fdfdfd !important;
     filter: contrast(0.98) brightness(0.98);
-    page-break-after: avoid;
-    break-after: avoid;
+    display: flex !important;
+    flex-direction: column !important;
+    box-sizing: border-box !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  /* Each card on its own page in bulk print */
+  .report-card.page-break {
+    page-break-after: always !important;
+    break-after: page !important;
+  }
+
+  .report-card.page-break:last-child {
+    page-break-after: auto !important;
+    break-after: auto !important;
+  }
+
+  /* Push main block so header stays top, signature area sits lower */
+  .report-card .columns {
+    flex: 1 1 auto !important;
+    display: flex !important;
+    align-items: stretch !important;
+  }
+
+  .report-card .left-col {
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  .report-card .comment-section,
+  .report-card .signature-area {
+    margin-top: auto !important;
   }
 
   .no-print {
@@ -12576,7 +12609,7 @@ body {
 
   width: 200mm;
   max-width: 100%;
-  min-height: 277mm;
+  min-height: 297mm;
   height: auto;
   overflow: visible;
   margin: 0 auto;
@@ -12589,6 +12622,8 @@ body {
   outline-offset: -8px;
   position: relative;
   box-shadow: 0 0 10px rgba(0,0,0,0.15);
+  display: flex;
+  flex-direction: column;
 }
 
 /* Watermark seal circle */
@@ -12875,7 +12910,7 @@ hr {
 @media print {
   html, body {
     width: 100% !important;
-    height: auto !important;
+    height: 100% !important;
     margin: 0 !important;
     padding: 0 !important;
     background: white !important;
@@ -12889,14 +12924,45 @@ hr {
     box-shadow: none !important;
     width: 100% !important;
     max-width: 100% !important;
-    min-height: auto !important;
-    height: auto !important;
+    min-height: 297mm !important;
+    height: 297mm !important;
     margin: 0 !important;
-    padding: 3mm !important;
+    padding: 4mm !important;
     background: #fdfdfd !important;
     filter: contrast(0.98) brightness(0.98);
-    page-break-after: avoid;
-    break-after: avoid;
+    display: flex !important;
+    flex-direction: column !important;
+    box-sizing: border-box !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  /* Each card on its own page in bulk print */
+  .report-card.page-break {
+    page-break-after: always !important;
+    break-after: page !important;
+  }
+
+  .report-card.page-break:last-child {
+    page-break-after: auto !important;
+    break-after: auto !important;
+  }
+
+  /* Push main block so header stays top, signature area sits lower */
+  .report-card .columns {
+    flex: 1 1 auto !important;
+    display: flex !important;
+    align-items: stretch !important;
+  }
+
+  .report-card .left-col {
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  .report-card .comment-section,
+  .report-card .signature-area {
+    margin-top: auto !important;
   }
 
   .no-print {
