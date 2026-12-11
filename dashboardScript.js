@@ -115,7 +115,7 @@ function showSection(sectionId) {
   }
 
   // Keep term/session + progress in sync when opening these sections
-  if (sectionId === "overview" || sectionId === "results") {
+  if (sectionId === "overview" || sectionId === "results" || sectionId === "manageResults") {
     applySchoolTermToForms();
     if (sectionId === "overview") {
       updateSchoolResultProgress();
@@ -915,6 +915,10 @@ function setupClassRealtime() {
         await loadClasses();
 
         refreshAllClassDropdowns();
+
+        // Keep Add/Edit Teacher class checkboxes in sync
+        try { await loadTeacherClassCheckboxes(); } catch (_) {}
+        try { await renderEditTeacherClassCheckboxes(); } catch (_) {}
 
       }
     )
@@ -2045,13 +2049,19 @@ function filterStudentsByClass(classId, studentsList = allStudents) {
  window.openEditStudentModal = async function (studentIdEncoded) {
   const studentId = decodeURIComponent(studentIdEncoded);
 
+  try {
+    showSpinner("Loading student...");
+
   const { data: student, error } = await supabaseClient
     .from("students")
     .select("*")
     .eq("student_id", studentId)
     .single();
 
-  if (error) return alert(error.message);
+  if (error) {
+    hideSpinner();
+    return alert(error.message);
+  }
 
  // LOAD CLASSES
   const classes = await loadClasses();
@@ -2247,6 +2257,12 @@ form.dataset.authId = "";
 
   // FIX LUCIDE ICONS IN MODAL
   refreshIcons();
+  } catch (err) {
+    console.error(err);
+    showToast(getFriendlyError(err), "error");
+  } finally {
+    hideSpinner();
+  }
 }
 
 enableOutsideClickClose("editStudentModal");
@@ -3261,11 +3277,17 @@ async function addTeacher(payload) {
 }
 
 //LOAD CLASSES FOR TEACHER ASSIGNED CLASS
+// Token prevents race duplicates when fetchClasses + realtime both fire
+let _teacherClassLoadToken = 0;
+
 async function loadTeacherClassCheckboxes() {
 
     const container =
         document.getElementById("teacherClassList");
 
+    if (!container) return;
+
+    const token = ++_teacherClassLoadToken;
     container.innerHTML = "";
 
     const { data, error } =
@@ -3274,48 +3296,44 @@ async function loadTeacherClassCheckboxes() {
             .select("id,name")
             .order("name");
 
-    if (error) {
+    // Stale response — a newer load already started
+    if (token !== _teacherClassLoadToken) return;
 
+    if (error) {
         container.innerHTML =
             "<div>Unable to load classes.</div>";
-
         return;
-
     }
 
-    data.forEach(cls => {
+    // Dedupe by id (guards against any double-rows from DB/API)
+    const seen = new Set();
+    const unique = (data || []).filter(cls => {
+        if (!cls?.id || seen.has(cls.id)) return false;
+        seen.add(cls.id);
+        return true;
+    });
 
-        container.insertAdjacentHTML(
-
-            "beforeend",
-
-            `
+    // Clear again right before paint (race-safe)
+    container.innerHTML = unique.map(cls => `
             <label class="teacher-class-item">
-
                 <input
                     type="checkbox"
                     class="teacher-class-checkbox"
                     value="${cls.id}"
                 >
-
                 <span>${cls.name}</span>
-
             </label>
-            `
-
-        );
-
-    });
+        `).join("");
 
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-
     loadTeacherClassCheckboxes();
-
 });
 
 //LOAD EDIT TEACHER ASSIGNED CLASSES CHECKBOXES
+let _editTeacherClassLoadToken = 0;
+
 async function renderEditTeacherClassCheckboxes() {
 
     const container =
@@ -3325,25 +3343,33 @@ async function renderEditTeacherClassCheckboxes() {
 
     if (!container) return;
 
+    const token = ++_editTeacherClassLoadToken;
+
     const { data: classes, error } =
         await supabaseClient
             .from("classes")
             .select("id,name")
             .order("name");
 
+    if (token !== _editTeacherClassLoadToken) return;
+
     if (error) throw error;
 
-    container.innerHTML =
-        classes.map(cls => `
-            <label class="dy-row-flex">
+    const seen = new Set();
+    const unique = (classes || []).filter(cls => {
+        if (!cls?.id || seen.has(cls.id)) return false;
+        seen.add(cls.id);
+        return true;
+    });
 
+    container.innerHTML =
+        unique.map(cls => `
+            <label class="dy-row-flex">
                 <input
                     type="checkbox"
                     class="edit-teacher-class-checkbox"
                     value="${cls.id}">
-
                 <span>${cls.name}</span>
-
             </label>
         `).join("");
 
@@ -3446,6 +3472,7 @@ async function deleteTeacher(idEncoded) {
 async function openEditTeacherModal(idEncoded) {
 
     try {
+        showSpinner("Loading teacher...");
 
         const id =
             decodeURIComponent(idEncoded);
@@ -3662,6 +3689,10 @@ async function openEditTeacherModal(idEncoded) {
 
         );
 
+    }
+
+    finally {
+        hideSpinner();
     }
 
 }
@@ -4514,6 +4545,11 @@ async function fetchClasses() {
 
     allClasses = data || [];
     displayRegisteredClasses();
+
+    // Keep teacher class pickers in sync when classes change
+    try { await loadTeacherClassCheckboxes(); } catch (_) {}
+    try { await renderEditTeacherClassCheckboxes(); } catch (_) {}
+    try { refreshAllClassDropdowns(); } catch (_) {}
 
   } catch (err) {
     console.error("Failed to fetch classes:", err);
@@ -8682,6 +8718,10 @@ function applySchoolTermToForms() {
   // Always push saved settings into Add Result (override blank placeholders)
   if (term) setSelectValue(document.getElementById("resultTerm"), term);
   if (session) setSelectValue(document.getElementById("resultSession"), session);
+
+  // Same for Manage Results filters
+  if (term) setSelectValue(document.getElementById("manageTerm"), term);
+  if (session) setSelectValue(document.getElementById("manageSession"), session);
 }
 
 async function resolveSchoolId() {
@@ -10906,16 +10946,19 @@ body {
 .header-container {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-bottom: 10px;
-  border-bottom:2px solid var(--primary-color);
-  padding-bottom: 10px;
+  gap: 10px;
+  margin-bottom: 8px;
+  border-bottom: 2px solid var(--primary-color);
+  padding-bottom: 8px;
+  position: relative;
+  /* leave room on the right so school details don't collide with SN */
+  padding-right: 118px;
 }
 
 .logo {
-  width: 80px;
-  height: 80px;
-  border:1px solid var(--primary-color);
+  width: 72px;
+  height: 72px;
+  border: 1px solid var(--primary-color);
   background: #fff;
   flex-shrink: 0;
 }
@@ -10928,31 +10971,38 @@ body {
 
 .serial-number {
   position: absolute;
-  top: 8px;
-  right: 12px;
-  font-size: 11px;
+  top: 4px;
+  right: 4px;
+  font-size: 9px;
   font-weight: bold;
   color: #000;
-  letter-spacing: 1px;
-  background: rgba(255,255,255,0.7);
-  padding: 2px 6px;
+  letter-spacing: 0.5px;
+  background: rgba(255,255,255,0.85);
+  padding: 2px 5px;
   border: 1px solid #000;
+  white-space: nowrap;
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  z-index: 2;
 }
 
 .header-text {
   text-align: center;
   flex: 1;
+  min-width: 0;
+  padding: 0 4px;
 }
 
 .school-name {
   font-family: 'Space Grotesk', sans-serif;
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 800;
   margin: 0;
   color: #444;
   text-transform: uppercase;
-  letter-spacing: 2px;
-  line-height: 1.2;
+  letter-spacing: 1px;
+  line-height: 1.15;
 }
 
 .motto {
@@ -11478,6 +11528,7 @@ const newWindow = window.open("", "_blank");
 // ===============================
 async function handleEditClick(studentId, classId, term, session) {
   try {
+    showSpinner("Loading result...");
     if (!studentId || !classId) {
       throw new Error("Missing studentId or classId");
     }
@@ -11492,7 +11543,10 @@ async function handleEditClick(studentId, classId, term, session) {
       })
       .single();
 
-    if (error || !data) return alert("Result not found.");
+    if (error || !data) {
+      hideSpinner();
+      return alert("Result not found.");
+    }
     currentEditingResult = data;
 
     // ---------- NORMALIZE JSON FIELDS ----------
@@ -11654,6 +11708,8 @@ const subjectFieldsHtml = subjects.map((s, i) => {
   } catch (err) {
     console.error(err);
     alert("Fetch error.");
+  } finally {
+    hideSpinner();
   }
 }
 
@@ -12629,16 +12685,19 @@ body {
 .header-container {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-bottom: 10px;
-  border-bottom:2px solid var(--primary-color);
-  padding-bottom: 10px;
+  gap: 10px;
+  margin-bottom: 8px;
+  border-bottom: 2px solid var(--primary-color);
+  padding-bottom: 8px;
+  position: relative;
+  /* leave room on the right so school details don't collide with SN */
+  padding-right: 118px;
 }
 
 .logo {
-  width: 80px;
-  height: 80px;
-  border:1px solid var(--primary-color);
+  width: 72px;
+  height: 72px;
+  border: 1px solid var(--primary-color);
   background: #fff;
   flex-shrink: 0;
 }
@@ -12651,31 +12710,38 @@ body {
 
 .serial-number {
   position: absolute;
-  top: 8px;
-  right: 12px;
-  font-size: 11px;
+  top: 4px;
+  right: 4px;
+  font-size: 9px;
   font-weight: bold;
   color: #000;
-  letter-spacing: 1px;
-  background: rgba(255,255,255,0.7);
-  padding: 2px 6px;
+  letter-spacing: 0.5px;
+  background: rgba(255,255,255,0.85);
+  padding: 2px 5px;
   border: 1px solid #000;
+  white-space: nowrap;
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  z-index: 2;
 }
 
 .header-text {
   text-align: center;
   flex: 1;
+  min-width: 0;
+  padding: 0 4px;
 }
 
 .school-name {
   font-family: 'Space Grotesk', sans-serif;
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 800;
   margin: 0;
   color: #444;
   text-transform: uppercase;
-  letter-spacing: 2px;
-  line-height: 1.2;
+  letter-spacing: 1px;
+  line-height: 1.15;
 }
 
 .motto {
