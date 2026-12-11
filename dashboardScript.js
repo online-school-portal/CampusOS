@@ -10951,8 +10951,8 @@ body {
   border-bottom: 2px solid var(--primary-color);
   padding-bottom: 8px;
   position: relative;
-  /* leave room on the right so school details don't collide with SN */
-  padding-right: 118px;
+  /* leave room on the right so school details don't collide with full SN */
+  padding-right: 150px;
 }
 
 .logo {
@@ -10972,19 +10972,19 @@ body {
 .serial-number {
   position: absolute;
   top: 4px;
-  right: 4px;
-  font-size: 9px;
-  font-weight: bold;
+  right: 2px;
+  font-size: 8.5px;
+  font-weight: 700;
   color: #000;
-  letter-spacing: 0.5px;
-  background: rgba(255,255,255,0.85);
-  padding: 2px 5px;
+  letter-spacing: 0.3px;
+  background: rgba(255,255,255,0.95);
+  padding: 3px 6px;
   border: 1px solid #000;
   white-space: nowrap;
-  max-width: 110px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  z-index: 2;
+  overflow: visible;
+  max-width: none;
+  z-index: 5;
+  line-height: 1.2;
 }
 
 .header-text {
@@ -12690,8 +12690,8 @@ body {
   border-bottom: 2px solid var(--primary-color);
   padding-bottom: 8px;
   position: relative;
-  /* leave room on the right so school details don't collide with SN */
-  padding-right: 118px;
+  /* leave room on the right so school details don't collide with full SN */
+  padding-right: 150px;
 }
 
 .logo {
@@ -12711,19 +12711,19 @@ body {
 .serial-number {
   position: absolute;
   top: 4px;
-  right: 4px;
-  font-size: 9px;
-  font-weight: bold;
+  right: 2px;
+  font-size: 8.5px;
+  font-weight: 700;
   color: #000;
-  letter-spacing: 0.5px;
-  background: rgba(255,255,255,0.85);
-  padding: 2px 5px;
+  letter-spacing: 0.3px;
+  background: rgba(255,255,255,0.95);
+  padding: 3px 6px;
   border: 1px solid #000;
   white-space: nowrap;
-  max-width: 110px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  z-index: 2;
+  overflow: visible;
+  max-width: none;
+  z-index: 5;
+  line-height: 1.2;
 }
 
 .header-text {
