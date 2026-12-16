@@ -708,11 +708,14 @@ function populateClassDropdown({
 
     }
 
+    // Remember current selection so class list refresh doesn't wipe Add Result mid-entry
+    const previousId = selected[stateKey];
+
     // CLEAR EXISTING UI
     dropdown.innerHTML = "";
     select.innerHTML = "";
 
-    // RESET STATE
+    // RESET STATE (may restore below)
     selected[stateKey] = null;
 
     // Add placeholder option so browser doesn't auto-select first class
@@ -729,7 +732,7 @@ function populateClassDropdown({
     text.textContent = placeholder;
 
     // HELPER
-    function updateSelection(cls, label) {
+    function updateSelection(cls, label, silent = false) {
 
         selected[stateKey] =
             cls?.id || null;
@@ -739,17 +742,17 @@ function populateClassDropdown({
 
         text.textContent = label;
 
-        toggleStudentDropdown(dropdownId);
+        if (!silent) {
+          toggleStudentDropdown(dropdownId);
 
-        if (onChange) {
+          if (onChange) {
+              onChange(cls);
+          }
 
-            onChange(cls);
-
+          select.dispatchEvent(
+              new Event("change")
+          );
         }
-
-        select.dispatchEvent(
-            new Event("change")
-        );
 
     }
 
@@ -836,6 +839,25 @@ function populateClassDropdown({
         dropdown.appendChild(item);
 
     });
+
+    // Restore previous selection if it still exists (avoids wiping form when classes refresh)
+    if (previousId && previousId !== "all") {
+      const stillThere = classes.find(c => c.id === previousId);
+      if (stillThere) {
+        // silent restore — do not re-fire onChange (would clear student/gender)
+        selected[stateKey] = stillThere.id;
+        select.value = stillThere.id;
+        text.textContent = stillThere.name;
+        return;
+      }
+    }
+
+    if (previousId === "all" && includeAll) {
+      selected[stateKey] = "all";
+      select.value = "all";
+      text.textContent = "All";
+      return;
+    }
 
     // Ensure nothing is automatically selected
     select.selectedIndex = 0;
@@ -8708,20 +8730,30 @@ function setSelectValue(selectEl, value) {
   return selectEl.value === v;
 }
 
-function applySchoolTermToForms() {
+function applySchoolTermToForms(options = {}) {
+  // force: true  → always overwrite (after save / first load)
+  // force: false → only fill empty fields (default when switching sections)
+  const force = options.force === true;
+
   const term = (window.schoolTermSettings.current_term || "").trim();
   const session = (window.schoolTermSettings.current_session || "").trim();
 
   setSelectValue(document.getElementById("schoolCurrentTerm"), term);
   setSelectValue(document.getElementById("schoolCurrentSession"), session);
 
-  // Always push saved settings into Add Result (override blank placeholders)
-  if (term) setSelectValue(document.getElementById("resultTerm"), term);
-  if (session) setSelectValue(document.getElementById("resultSession"), session);
+  const resultTerm = document.getElementById("resultTerm");
+  const resultSession = document.getElementById("resultSession");
+  const manageTerm = document.getElementById("manageTerm");
+  const manageSession = document.getElementById("manageSession");
 
-  // Same for Manage Results filters
-  if (term) setSelectValue(document.getElementById("manageTerm"), term);
-  if (session) setSelectValue(document.getElementById("manageSession"), session);
+  if (term) {
+    if (force || !resultTerm?.value) setSelectValue(resultTerm, term);
+    if (force || !manageTerm?.value) setSelectValue(manageTerm, term);
+  }
+  if (session) {
+    if (force || !resultSession?.value) setSelectValue(resultSession, session);
+    if (force || !manageSession?.value) setSelectValue(manageSession, session);
+  }
 }
 
 async function resolveSchoolId() {
@@ -9726,6 +9758,23 @@ resultForm.addEventListener("submit", async (e) => {
         if (!session) missingFields.push("Session");
         if (!gender) missingFields.push("Gender");
 
+        // HTML form ids: termBegan, termEnded, nextTermBegins
+        const termBeginsVal =
+          document.getElementById("termBegan")?.value?.trim() ||
+          document.getElementById("termBegins")?.value?.trim() ||
+          "";
+        const termEndsVal =
+          document.getElementById("termEnded")?.value?.trim() ||
+          document.getElementById("termEnds")?.value?.trim() ||
+          "";
+        const nextTermBeginsVal =
+          document.getElementById("nextTermBegins")?.value?.trim() ||
+          "";
+
+        if (!termBeginsVal) missingFields.push("Term Begins");
+        if (!termEndsVal) missingFields.push("Term Ends");
+        if (!nextTermBeginsVal) missingFields.push("Next Term Begins");
+
         if (missingFields.length) {
 
             showToast(
@@ -9883,21 +9932,11 @@ resultForm.addEventListener("submit", async (e) => {
 
         };
 
-        // TERM DURATION
+        // TERM DURATION (required — validated above)
         const term_duration = {
-
-            term_begins:
-                document.getElementById("termBegins")?.value ||
-                null,
-
-            term_ends:
-                document.getElementById("termEnds")?.value ||
-                null,
-
-            next_term_begins:
-                document.getElementById("nextTermBegins")?.value ||
-                null
-
+            term_begins: termBeginsVal,
+            term_ends: termEndsVal,
+            next_term_begins: nextTermBeginsVal
         };
 
         // COMMENTS
@@ -10003,6 +10042,13 @@ resultForm.addEventListener("submit", async (e) => {
         await updateSchoolResultProgress();
         await updateClassResultProgress();
 
+        // Instantly refresh Manage Results if that view is on the same class/term/session
+        try {
+          if (typeof renderManageResults === "function") {
+            await renderManageResults();
+          }
+        } catch (_) {}
+
         resetResultForm();
         document.getElementById("classResultProgress")?.classList.add("hidden");
 
@@ -10057,8 +10103,8 @@ function resetResultForm() {
     selected.resultStudentId = null;
     selected.resultClassId = null;
 
-    // Re-apply school current term/session after reset
-    applySchoolTermToForms();
+    // After a full reset, push school current term/session again
+    applySchoolTermToForms({ force: true });
 
   } catch (err) {
     console.error("Reset error:", err);
@@ -10148,24 +10194,33 @@ function updateResultsCount(list, label = "Results") {
   if (el) el.textContent = `${list.length} ${label}`;
 }
 
-function formatDateFancy(dateString) {
-  const date = new Date(dateString);
-  const day = date.getDate();
+function parseJsonField(value) {
+  if (value == null || value === "") return {};
+  if (typeof value === "object" && !Array.isArray(value)) return value;
+  if (typeof value === "string") {
+    try {
+      const parsed = JSON.parse(value);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+    } catch (_) {}
+  }
+  return {};
+}
 
-  const suffix =
-    day % 10 === 1 && day !== 11 ? "st" :
-    day % 10 === 2 && day !== 12 ? "nd" :
-    day % 10 === 3 && day !== 13 ? "rd" : "th";
-
-  const month = date.toLocaleString("default", { month: "long" });
-  const year = date.getFullYear();
-
-  return `${day}${suffix} ${month} ${year}`;
+function parseJsonArray(value) {
+  if (Array.isArray(value)) return value;
+  if (value == null || value === "") return [];
+  if (typeof value === "string") {
+    try {
+      const parsed = JSON.parse(value);
+      if (Array.isArray(parsed)) return parsed;
+    } catch (_) {}
+  }
+  return [];
 }
 
 function formatName(str) {
-      return str.replace(/_/g, " ").replace(/\b\w/g, l => l.toUpperCase());
-    }
+  return str.replace(/_/g, " ").replace(/\b\w/g, l => l.toUpperCase());
+}
 
 const U = (v) => {
   const value = (v === null || v === undefined || v === "") ? "N/A" : String(v);
@@ -10176,6 +10231,7 @@ function formatDateFancy(dateString) {
   if (!dateString) return "N/A";
 
   const date = new Date(dateString);
+  if (Number.isNaN(date.getTime())) return "N/A";
 
   return date.toLocaleDateString("en-GB", {
     day: "numeric",
@@ -10593,7 +10649,7 @@ async function viewResultPreview(studentId, classId, term, session) {
     }
 
    const row = data[0];
-const results = row.results || [];
+const results = parseJsonArray(row.results);
 
 // ---------- CA CONFIG (SOURCE OF TRUTH) ----------
 const caType = row.ca_type || "standard_20_20_60";
@@ -10637,7 +10693,7 @@ let classTotals = [];
 if (classData && classData.length) {
   classTotals = classData
     .map(record => {
-      const recordResults = record.results || [];
+      const recordResults = parseJsonArray(record.results);
 
       const recordType =
         record.ca_type || "standard_20_20_60";
@@ -10751,7 +10807,7 @@ const summaryRowHtml = `
 `;
 
     // ---------- Psychomotor ----------
-   const psychomotor = row.psychomotor_domain || {};
+   const psychomotor = parseJsonField(row.psychomotor_domain);
     const psychomotorHtml = Object.entries(psychomotor).map(([activity, score]) => {
       const cols = [100, 85, 75, 65, 55].map(val => `<td class="">${score === val ? "✔" : ""}</td>`).join("");
       return `<tr>
@@ -10761,7 +10817,7 @@ const summaryRowHtml = `
     }).join("");
 
     // ---------- Affective ----------
-   const affective = row.affective_domain || {};
+   const affective = parseJsonField(row.affective_domain);
     const affectiveHtml = Object.entries(affective).map(([trait, score]) => {
       const cols = [100, 85, 75, 65, 55].map(val => `<td class="">${score === val ? "✔" : ""}</td>`).join("");
       return `<tr>
@@ -10779,7 +10835,7 @@ const headmasterComment =
     : getHeadmasterComment(overallGrade, average);
 
     // ---------- Attendance ----------
-const attendance = row.attendance || {};
+const attendance = parseJsonField(row.attendance);
 
 const daysOpenedRaw = attendance.days_opened;
 const daysPresentRaw = attendance.days_present;
@@ -10794,7 +10850,7 @@ const daysAbsent = Number(daysAbsentRaw) || 0;
 const attendanceInsight = getAttendanceInsight(daysPresent, daysOpened);
 
     // ---------- Term Duration ----------
-const termDuration = row.term_duration || {};
+const termDuration = parseJsonField(row.term_duration);
 
 const termBegins = termDuration.term_begins
   ? formatDateFancy(termDuration.term_begins)
@@ -13060,7 +13116,7 @@ hr {
 
 async function prepareReportData(row) {
 
-  const results = row.results || [];
+  const results = parseJsonArray(row.results);
 
   // ---------- CA CONFIG ----------
   const caType =
@@ -13119,7 +13175,7 @@ async function prepareReportData(row) {
       .map(record => {
 
         const recordResults =
-          record.results || [];
+          parseJsonArray(record.results);
 
         const recordType =
           record.ca_type ||
@@ -13267,8 +13323,7 @@ async function prepareReportData(row) {
   `;
 
   // ---------- PSYCHOMOTOR ----------
-  const psychomotor =
-    row.psychomotor_domain || {};
+  const psychomotor = parseJsonField(row.psychomotor_domain);
 
   const psychomotorHtml =
     Object.entries(psychomotor)
@@ -13298,8 +13353,7 @@ async function prepareReportData(row) {
       }).join("");
 
   // ---------- AFFECTIVE ----------
-  const affective =
-    row.affective_domain || {};
+  const affective = parseJsonField(row.affective_domain);
 
   const affectiveHtml =
     Object.entries(affective)
@@ -13341,8 +13395,7 @@ async function prepareReportData(row) {
         );
 
   // ---------- ATTENDANCE ----------
-  const attendance =
-    row.attendance || {};
+  const attendance = parseJsonField(row.attendance);
 
   const daysOpened =
     Number(attendance.days_opened) || 0;
@@ -13360,8 +13413,7 @@ async function prepareReportData(row) {
     );
 
   // ---------- TERM DURATION ----------
-  const termDuration =
-    row.term_duration || {};
+  const termDuration = parseJsonField(row.term_duration);
 
   const termBegins =
     termDuration.term_begins
